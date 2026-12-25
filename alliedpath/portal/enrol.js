@@ -164,10 +164,10 @@
   };
   var sets=VIEWS.settings;VIEWS.settings=function(){
     var html=sets.apply(this,arguments);if(!isAdmin())return html;
-    return html+'<section class="panel" style="margin-top:16px"><h2>Enrolment emails</h2><p class="small muted">'+(CFG.enrolMailer?"Automatic: the confirmation email goes as soon as you approve.":"Not automatic yet: after approving, you send with one tap.")+'</p><button class="btn" data-act="enrolSetup">'+(CFG.enrolMailer?"Change mailer link":"Add mailer link")+'</button></section>';
+    return html+'<section class="panel" style="margin-top:16px"><h2>Google script: emails and file uploads</h2><p class="small muted">'+(CFG.enrolMailer?"Connected: enrolment emails send themselves and you can upload files from your computer.":"Not connected yet: emails are sent with one tap, and learning files need a link.")+'</p><button class="btn" data-act="enrolSetup">'+(CFG.enrolMailer?"Change script link":"Add script link")+'</button></section>';
   };
   ACT.enrolSetup=function(){
-    openForm({title:"Automatic enrolment emails",intro:'<p class="small muted">Paste the web app link from the Apps Script mailer. Leave it empty to turn automatic email off.</p>',
+    openForm({title:"Google script link",intro:'<p class="small muted">Paste the web app link from your AlliedPath Apps Script. It sends enrolment emails and saves the files you upload to your Google Drive.</p>',
       fields:[{key:"url",label:"Web app link",type:"url",value:CFG.enrolMailer||"",full:true,placeholder:"https://script.google.com/macros/s/…/exec"}],
       onSubmit:async function(v){var u=String(v.url||"").trim();if(u&&!MAILER_RE.test(u))throw new Error("The link should start with https://script.google.com/macros/s/ and end with /exec");
         var d=await db.doc("settings/main").get();await db.doc("settings/main").set(Object.assign({},d.exists?d.data():{},{enrolMailer:u}));toast(u?"Automatic emails are on":"Automatic emails are off")}});

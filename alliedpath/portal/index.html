@@ -1353,7 +1353,7 @@ function openContent(id){
   if(src&&mime.startsWith("video/"))body+=`<video controls preload="metadata" src="${src}" class="media"></video>`;
   else if(src&&mime.startsWith("image/"))body+=`<img src="${src}" alt="${esc(x.title)}" class="media">`;
   if(src&&!mime.startsWith("image/"))body+=`<p><a class="btn primary" href="${src}" target="_blank" rel="noopener">${icon("pdf")} Open ${esc(x.fileName||"file")}</a></p>`;
-  if(x.url&&/^https?:\/\//i.test(x.url))body+=`<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener">${icon("link")} Open link</a><span class="small muted" style="overflow-wrap:anywhere;min-width:0">${esc(x.url)}</span></p>`;
+  if(x.url&&/^https?:\/\//i.test(x.url))body+=`<p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener">${icon(x.driveId?"pdf":"link")} ${x.driveId?"Open "+esc(x.fileName||"file"):"Open link"}</a>${x.driveId?"":`<span class="small muted" style="overflow-wrap:anywhere;min-width:0">${esc(x.url)}</span>`}</p>`;
   if(x.body)body+=`<div class="notes">${esc(x.body)}</div>`;
   const m=document.getElementById("modal");
   m.innerHTML=`<div class="sheet pop" role="dialog" aria-modal="true" aria-labelledby="cTitle"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span class="tile ${TYPE_TONE[x.type]||""}">${icon(x.type)}</span><div style="min-width:0"><h2 id="cTitle" style="margin:0">${esc(x.title)}</h2><div class="small muted">${esc(lab(TYPES,x.type))}${x.module?" · "+esc(x.module):""}${x.facultyId?" · "+esc(facName(x.facultyId)):""} · ${esc(fmtDate(x.createdAt))}</div></div></div>${x.description?`<p>${esc(x.description)}</p>`:""}${body||'<p class="muted">This item has no file or link yet.</p>'}<div class="sheetfoot"><span class="right"><button class="btn" data-act="closeModal">Close</button></span></div></div>`;
@@ -1376,31 +1376,41 @@ function readImage(file){return new Promise((res,rej)=>{
     img.onload=()=>{const SZ=320,c=document.createElement("canvas");c.width=SZ;c.height=SZ;const ctx=c.getContext("2d");const m=Math.min(img.width,img.height);
       const sx=(img.width-m)/2,sy=img.height>img.width?(img.height-m)*0.2:(img.height-m)/2;ctx.drawImage(img,sx,sy,m,m,0,0,SZ,SZ);res(c.toDataURL("image/jpeg",0.84))};
     img.src=r.result};r.readAsDataURL(file)})}
+/* learning files go to the owner's Google Drive through the portal's Google script */
+async function driveCall(body){
+  const url=CFG.enrolMailer;
+  if(!url||!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url))throw new Error("Uploading from your computer isn't connected yet. Add the Google script link under Settings first, or paste a link below.");
+  body.token=await firebase.auth().currentUser.getIdToken();
+  let j;try{const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)});j=await r.json()}catch(e){throw new Error("Couldn't reach Google. Check your connection and try again.")}
+  if(!j||!j.ok)throw new Error("The upload didn't work: "+((j&&j.error)||"try again"));
+  return j;
+}
+const readBase64=file=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(new Error("Couldn't read that file."));r.readAsDataURL(file)});
+function driveTrash(id){if(id)driveCall({action:"trash",id}).catch(()=>{})}
 function lmsForm(id){
   const x=id?S.lms[id]:{type:"pdf",batchIds:["all"]};
   const fields=[{key:"title",label:"Title",required:true,value:x.title,full:true,placeholder:"Anaesthesia machine checkout – class notes"},
     {key:"type",label:"Type",type:"select",options:TYPES,value:x.type},{key:"module",label:"Module / unit",value:x.module,placeholder:"Unit 3 · Anaesthesia equipment"},
     {key:"batchIds",label:"Who can see it",type:"multi",options:[["all","All batches"]].concat(vals("batches").map(b=>[b.id,b.name+(b.code?" ("+b.code+")":"")])),value:x.batchIds||["all"],full:true},
     {key:"facultyId",label:"Faculty",type:"select",options:optFaculty(),value:x.facultyId||""},{key:"description",label:"Short description",value:x.description},
-    {key:"file",label:x.assetId?"Replace file":"Upload a file",type:"file",accept:"application/pdf,image/*,video/mp4,video/webm,text/plain",full:true,
-      hint:assetsCap?(x.assetId?"Current file: "+(x.fileName||"uploaded")+". Choose a new one only to replace it. ":"")+"PDF, image or short video, up to 20 MB. Save Word or PowerPoint files as PDF first.":"Upload the file to Google Drive (Share → Anyone with the link can view) and paste the link below."},
+    {key:"file",label:x.driveId?"Replace file":"Upload a file from your computer",type:"file",accept:"application/pdf,image/*,video/mp4,video/webm,text/plain,.doc,.docx,.ppt,.pptx,.xls,.xlsx",full:true,
+      hint:CFG.enrolMailer?(x.driveId?"Current file: "+(x.fileName||"uploaded")+". Choose a new one only to replace it. ":"")+"PDF, Word, PowerPoint, image or short video, up to 20 MB.":"Not connected yet: add the Google script link under Settings first. Until then, paste a link below."},
     {key:"url",label:"Or add a link",type:"url",value:x.url,full:true,placeholder:"https://… YouTube, Google Drive, article"},
     {key:"body",label:"Or write the notes here",type:"textarea",rows:5,value:x.body,full:true}];
   openForm({title:id?"Edit learning content":"Add learning content",fields,intro:`<p class="small muted" style="margin:-6px 0 12px">Students can open this but cannot change it.</p>`,submit:id?"Save":"Publish to students",
-    danger:id?{label:"Delete content",run:async()=>{if(x.assetId&&assetsCap)try{await assetsCap.delete(x.assetId)}catch(e){}await del("lms",id);toast("Content deleted")}}:null,
+    danger:id?{label:"Delete content",run:async()=>{await del("lms",id);driveTrash(x.driveId);toast("Content deleted")}}:null,
     onSubmit:async v=>{const file=v.file;delete v.file;const d={...x,...v};
       if(!d.batchIds||!d.batchIds.length||d.batchIds.includes("all"))d.batchIds=["all"];
       if(v.url&&!/^https?:\/\//i.test(v.url))throw new Error("Links must start with https://");
+      let old="";
       if(file){
-        if(!assetsCap)throw new Error("File upload isn't available with your access. Add a link instead.");
-        if(file.size>20*1048576)throw new Error("Files must be under 20 MB. For longer videos, upload to YouTube or Google Drive and add the link.");
-        let r;try{r=await assetsCap.upload(file)}catch(e){throw new Error(e&&e.code==="unsupported_type"?"This file type can't be uploaded. Save it as PDF, or add a Google Drive link.":"The upload failed: "+((e&&(e.message||e.code))||"try again"))}
-        if(x.assetId&&x.assetId!==r.id)try{await assetsCap.delete(x.assetId)}catch(e){}
-        d.assetId=r.id;d.fileName=file.name;d.size=r.sizeBytes||file.size;d.mime=r.contentType||file.type||"";
-      }
+        if(file.size>20*1048576)throw new Error("Files must be under 20 MB. For longer videos, upload to YouTube and add the link.");
+        const r=await driveCall({action:"upload",name:file.name,mime:file.type||"application/octet-stream",data:await readBase64(file)});
+        old=x.driveId||"";d.url=r.url;d.driveId=r.id;d.fileName=file.name;d.size=file.size;d.mime=file.type||"";
+      }else if(x.driveId&&d.url!==x.url){old=x.driveId;d.driveId="";d.fileName=""}
       if(!d.assetId&&!d.url&&!d.body)throw new Error("Add a file, a link or written notes.");
       d.createdAt=x.createdAt||nowISO();d.updatedAt=nowISO();d.uploadedBy=x.uploadedBy||myId||"";
-      await put("lms",id,d);toast(id?"Content updated":"Published to students")}});
+      await put("lms",id,d);driveTrash(old);toast(id?"Content updated":"Published to students")}});
 }
 async function loadDemo(btn){
   btn.disabled=true;
@@ -1837,7 +1847,7 @@ ACT.importBackup=()=>openForm({title:"Import a backup",intro:`<p class="small mu
 <script src="quiz.js?v=1"></script>
 <script src="idcard.js?v=1"></script>
 <script src="fixes.js?v=1"></script>
-<script src="enrol.js?v=7"></script>
+<script src="enrol.js?v=8"></script>
 <script src="../certs/render.js?v=2"></script>
 <script src="certs.js?v=1"></script>
 </body></html>
