@@ -1263,8 +1263,8 @@ function studentPortal(){
   if(!sv){
     let req;
     if(!room)req=`<div class="note">Message AlliedPath on WhatsApp at <b class="mono">${esc(wa)}</b> with your full name. Once the office links your account, your dashboard appears here.</div>`;
-    else if(ui.reqSent)req=`<section class="panel" style="border-color:var(--scrub)"><h2 style="justify-content:flex-start"><span class="dot-live"></span> Request sent</h2><p>Keep this page open. When the AlliedPath office approves it, your dashboard opens here by itself.</p><p class="small muted">To speed it up, WhatsApp <b class="mono" style="user-select:all">${esc(wa)}</b> saying you have requested portal access.</p><button class="btn" data-act="reqCancel">Edit my details</button></section>`;
-    else req=`<section class="panel"><h2>Get access to your student portal</h2><p class="small muted">Enter the details you gave AlliedPath. The office checks them and opens your portal.</p><div class="form"><label class="field"><span>Full name *</span><input id="reqName" data-input="reqName" value="${esc(ui.reqName)}" autocomplete="name"></label><label class="field"><span>Phone / WhatsApp</span><input id="reqPhone" data-input="reqPhone" type="tel" value="${esc(ui.reqPhone)}" autocomplete="tel"></label><label class="field full"><span>Student ID, if you have one</span><input id="reqSid" data-input="reqSid" value="${esc(ui.reqSid)}" placeholder="e.g. AP-AOTT-2701-007"></label><div class="full"><button class="btn primary" data-act="reqLink">Request access</button></div></div></section>`;
+    else if(ui.reqSent)req=`<section class="panel" style="border-color:var(--scrub)"><h2 style="justify-content:flex-start"><span class="dot-live"></span> Details sent</h2><p>Once the AlliedPath office approves you, your dashboard opens here by itself. You can close this page and sign in again later.</p><p class="small muted">To speed it up, WhatsApp <b class="mono" style="user-select:all">${esc(wa)}</b> saying you have sent your details.</p><button class="btn" data-act="reqCancel">Edit my details</button></section>`;
+    else req=`<section class="panel"><h2>Enrol and get your student portal</h2><p class="small muted">Fill in your details. The AlliedPath office checks them and opens your portal once approved.</p><div class="form"><label class="field"><span>Full name *</span><input id="reqName" data-input="reqName" value="${esc(ui.reqName)}" autocomplete="name"></label><label class="field"><span>Phone / WhatsApp *</span><input id="reqPhone" data-input="reqPhone" type="tel" value="${esc(ui.reqPhone)}" autocomplete="tel"></label><label class="field"><span>Program *</span><select id="reqProgram" data-input="reqProgram">${optPrograms(ui.reqProgram).map(([v,l])=>`<option value="${esc(v)}"${v===(ui.reqProgram||"")?" selected":""}>${esc(l)}</option>`).join("")}</select></label><label class="field"><span>Qualification / year of study</span><input id="reqQual" data-input="reqQual" value="${esc(ui.reqQual||"")}" placeholder="e.g. BSc AOTT 2nd year"></label><label class="field"><span>City</span><input id="reqCity" data-input="reqCity" value="${esc(ui.reqCity||"")}" autocomplete="address-level2"></label><label class="field full"><span>Student ID, if you have one</span><input id="reqSid" data-input="reqSid" value="${esc(ui.reqSid)}" placeholder="e.g. AP-AOTT-2701-007"></label><div class="full"><button class="btn primary" data-act="reqLink">Submit details</button></div></div></section>`;
     const hero=`<section class="hero">${blobs}<div class="hero-in" style="${g}"><div><p class="eyebrow">${greet} <span class="wave">👋</span></p><h1>Welcome to AlliedPath${me&&me.name?", "+esc(me.name.split(" ")[0]):""}</h1><p class="sub">One quick step and your classes, notes and progress open here.</p></div></div></section>`;
     return top+hero+main(`<div>${req}</div><div class="grid2" style="margin-top:16px">${noticeHTML}${help}</div><section class="section"><h2>Meet your faculty</h2>${facGrid}</section>`);
   }
@@ -1719,7 +1719,9 @@ const ACT={
   linkReq:a=>linkReqForm(a),
   linkPick:async a=>{const [sid,uid]=a.split("|");try{await linkUid(sid,uid);closeModal();toast("Portal linked");schedule()}catch(e){toast(errText(e))}},
   reqLink:async(a,btn)=>{const name=ui.reqName.trim(),phone=ui.reqPhone.trim();if(name.length<2){toast("Enter your full name");return}
-    btn.disabled=true;try{await room.presence({req:{name:name.slice(0,80),phone:phone.slice(0,30),sid:ui.reqSid.trim().slice(0,30),at:Date.now()}});ui.reqSent=true;render()}catch(e){btn.disabled=false;toast("Couldn't send the request. Check your connection and try again.")}},
+    if(phone.replace(/\D/g,"").length<8){toast("Enter your WhatsApp number");return}
+    if(!ui.reqProgram){toast("Choose your program");return}
+    btn.disabled=true;try{await room.presence({req:{name:name.slice(0,80),phone:phone.slice(0,30),sid:ui.reqSid.trim().slice(0,30),program:ui.reqProgram,qualification:String(ui.reqQual||"").trim().slice(0,80),city:String(ui.reqCity||"").trim().slice(0,60),at:Date.now()}});ui.reqSent=true;render()}catch(e){btn.disabled=false;toast("Couldn't send the request. Check your connection and try again.")}},
   reqCancel:()=>{ui.reqSent=false;if(room)room.presence({req:null}).catch(()=>{});render()},
   unlinkStudent:async a=>{const st=S.students[a];if(!st)return;openForm({title:"Unlink portal login?",intro:`<p>${esc(st.name)} will no longer see their record. You can link them again later.</p>`,fields:[],submit:"Unlink",onSubmit:async()=>{const old=st.linkedUid;const d={...st};delete d.linkedUid;await put("students",a,d);await clearPortal(old);toast("Unlinked")}})},
   closeModal:()=>closeModal(), formSubmit:(a,btn)=>submitForm(btn),
@@ -1774,7 +1776,7 @@ function signInScreen(){
   return `<div class="splash"><div class="panel" style="max-width:440px;text-align:center"><div class="brand" style="color:var(--ink);justify-content:center;margin-bottom:18px">${LOGO}<div style="text-align:left"><b>Allied<em>Path</em></b><span style="color:var(--muted)">Teach · Mentor · Guide</span></div></div>
   <h2>Welcome to the AlliedPath portal</h2><p class="muted">Students, faculty and staff sign in with their Google account.</p>
   <button class="btn primary" data-act="signIn" style="font-size:1rem;padding:11px 20px;margin-top:6px"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="currentColor" opacity=".8" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="currentColor" opacity=".6" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="currentColor" opacity=".9" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10c.8-2.3 3-4.1 5.6-4.1z"/></svg> Sign in with Google</button>
-  <p class="small muted" style="margin-top:16px">New student? Sign in, then tap <b>Request access</b>. The AlliedPath office links your account to your student record.</p>
+  <p class="small muted" style="margin-top:16px">New student? Sign in, then fill in your details and tap <b>Submit details</b>. Your portal opens once AlliedPath approves you.</p>
   <p class="small muted">Help: WhatsApp <b class="mono" style="user-select:all">9596830800</b></p></div></div>`;
 }
 S.staff={};
@@ -1810,7 +1812,7 @@ ACT.importBackup=()=>openForm({title:"Import a backup",intro:`<p class="small mu
 <script src="quiz.js?v=1"></script>
 <script src="idcard.js?v=1"></script>
 <script src="fixes.js?v=1"></script>
-<script src="enrol.js?v=4"></script>
+<script src="enrol.js?v=5"></script>
 <script src="../certs/render.js?v=2"></script>
 <script src="certs.js?v=1"></script>
 </body></html>
