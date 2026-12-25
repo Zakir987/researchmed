@@ -526,6 +526,7 @@
         { k: "type", l: "Type", t: "select", opts: ["Notes (PDF)", "Video", "Article", "Quiz", "Other"] },
         { k: "description", l: "Short description", t: "area" },
         { k: "file", l: "File (PDF, optional)", t: "file", folder: "media/alliedpath" },
+        { k: "image", l: "Thumbnail for notes (optional)", t: "image", folder: "media/alliedpath" },
         { k: "youtube", l: "YouTube video link (optional)", t: "text" },
         { k: "link", l: "Other link (optional)", t: "text" },
         { k: "program", l: "Program (optional)", t: "text" },

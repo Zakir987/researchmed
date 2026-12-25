@@ -318,7 +318,7 @@
   function resourceCard(x) {
     var yt = ytId(x.youtube || x.link), href = x.file ? media(x.file) : safeUrl(x.link || x.youtube || "");
     var icon = { "Notes (PDF)": "\ud83d\udcc4", "Video": "\u25b6", "Article": "\ud83d\udcf0", "Quiz": "\u2714", "Other": "\u2605" }[x.type] || "\u2605";
-    return '<article class="res rv">' + (yt ? '<div class="res-v"><iframe src="https://www.youtube-nocookie.com/embed/' + yt + '" title="' + esc(x.title) + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' : '<div class="res-i" aria-hidden="true">' + icon + "</div>") +
+    return '<article class="res rv">' + (yt ? '<div class="res-v"><iframe src="https://www.youtube-nocookie.com/embed/' + yt + '" title="' + esc(x.title) + '" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>' : x.image ? '<a class="res-th" href="' + esc(href) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(x.title) + '"><img src="' + esc(media(x.image)) + '" alt="" loading="lazy" width="800" height="450"></a>' : '<div class="res-i" aria-hidden="true">' + icon + "</div>") +
       '<div class="res-b"><span class="res-t">' + esc(x.type || "Resource") + (x.program ? " \u00b7 " + esc(x.program) : "") + "</span><h3>" + esc(x.title) + "</h3>" + (x.description ? "<p>" + esc(x.description) + "</p>" : "") +
       (href && !yt ? '<a class="res-a" href="' + esc(href) + '" target="_blank" rel="noopener">' + (x.file ? "Download" : "Open") + " \u2197</a>" : "") + "</div></article>";
   }
