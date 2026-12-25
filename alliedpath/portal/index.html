@@ -1294,7 +1294,7 @@ function studentPortal(){
   const first=(sv.name||"").split(" ")[0]||"there";
   const idcard=`<div class="idwrap"><div class="idcard"><div class="id-top">${LOGO}<span class="lbl">AlliedPath · Student card</span></div><div class="lbl" style="margin-top:12px">Student ID</div><div class="sid">${esc(sv.studentId||"Pending")}</div><div class="row2"><div><div class="lbl">Batch ID</div><b class="mono">${esc(sv.batchCode||"Not assigned")}</b></div><div style="text-align:right;min-width:0"><div class="lbl">Name</div><b>${esc(sv.name)}</b></div></div>${sv.studentId?`<button class="idcopy" data-act="copyId" data-arg="${esc(sv.studentId)}">${icon("copy")} Copy ID</button>`:""}</div><p class="idnote">Use your Student ID in every message, form and payment to AlliedPath.</p></div>`;
   const hero=`<section class="hero">${blobs}<div class="hero-in" style="${g}"><div><p class="eyebrow">${greet} <span class="wave">👋</span></p><h1>Hi, ${esc(first)}</h1><p class="sub">${esc(sv.program||"")}${sv.batchName?" · "+esc(sv.batchName):""}</p>${sv.mentor?`<p class="sub">Mentor: ${esc(sv.mentor)}</p>`:""}</div>${idcard}</div></section>`;
-  const TABS=[["home","Home","home"],["learn","Learning","book"],["tests","Tests","notes"],["iv","Interviews","user"],["time","Timetable","cal"],["faculty","Faculty","user"],["progress","Progress","chart"]];
+  const TABS=[["home","Home","home"],["live","Live class","video"],["learn","Learning","book"],["tests","Tests","notes"],["iv","Interviews","user"],["time","Timetable","cal"],["faculty","Faculty","user"],["progress","Progress","chart"]];
   const tab=TABS.some(x=>x[0]===ui.sTab)?ui.sTab:"home";
   const tabs=`<nav class="stabs" role="tablist" aria-label="Portal sections" style="${g}">${TABS.map(([k,l,ic])=>`<button role="tab" data-act="sTab" data-arg="${k}" aria-selected="${tab===k}">${icon(ic)}${l}</button>`).join("")}</nav>`;
   const content=lmsFor(bid);
@@ -1319,6 +1319,8 @@ function studentPortal(){
     if(sf)cards+=`<div class="hc" style="--i:5"><span class="tile ${sf.due>0?(sf.dueDate&&sf.dueDate<t?"red":"amber"):"green"}">${icon("rupee")}</span><div style="min-width:0"><div class="k">Fee balance</div><div class="big">${sf.due>0?esc(cur(sf.due)):"All paid"}</div><div class="s">${sf.due>0&&sf.dueDate?"Due by "+esc(fmtDate(sf.dueDate)):"Thank you!"}</div></div></div>`;
     const latest=content.slice(0,4),ment=(sv.mentoring||[]).slice(0,2);
     body=`<div class="hcards stagger">${cards}</div><div class="grid2"><section class="panel"><h2>New in learning ${latest.length?`<button class="btn ghost" data-act="sTab" data-arg="learn">See all</button>`:""}</h2>${latest.length?`<div class="lgrid one stagger">${latest.map(lcard).join("")}</div>`:`<p class="muted">Your faculty will add notes, videos and links here.</p>`}</section>${noticeHTML}${ment.length?`<section class="panel"><h2>From your mentors</h2><div class="list">${ment.map(m=>`<div class="li"><div><div class="t">${esc(m.type)}${m.faculty?` <span class="muted small">with ${esc(m.faculty)}</span>`:""}</div>${m.nextStep?`<div class="d"><b>Next step:</b> ${esc(m.nextStep)}</div>`:`<div class="d">${esc(m.notes)}</div>`}</div><span class="when">${esc(fmtShort(m.date))}</span></div>`).join("")}</div></section>`:""}${help}</div>`;
+  }else if(tab==="live"){
+    body=window.liveStudentTab?liveStudentTab(bid,sv):"";
   }else if(tab==="learn"){
     const q=(ui.lmsQ||"").trim().toLowerCase(),ty=ui.lmsType||"all";
     const list=content.filter(x=>(ty==="all"||x.type===ty)&&(!q||[x.title,x.module,x.description].join(" ").toLowerCase().includes(q)));
@@ -1842,13 +1844,14 @@ ACT.importBackup=()=>openForm({title:"Import a backup",intro:`<p class="small mu
 
 </script>
 
-<script src="fx.js?v=1"></script>
+<script src="fx.js?v=live1"></script>
 <script src="leads.js?v=1"></script>
 <script src="quiz.js?v=1"></script>
 <script src="idcard.js?v=1"></script>
 <script src="fixes.js?v=1"></script>
 <script src="enrol.js?v=8"></script>
 <script src="daily.js?v=2"></script>
+<script src="live.js?v=2"></script>
 <script src="../certs/render.js?v=2"></script>
 <script src="certs.js?v=1"></script>
 </body></html>
