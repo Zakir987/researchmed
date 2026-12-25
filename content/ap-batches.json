@@ -3,10 +3,10 @@
     {
       "title": "AOTT Batch 1",
       "program": "Anaesthesia & Operation Theatre Technology",
-      "start": "",
+      "start": "2026-12-27",
       "days": "",
-      "time": "",
-      "duration": "",
+      "time": "3:00 PM",
+      "duration": "Opening class: 3:00 to 5:00 PM IST",
       "mode": "Live online",
       "seats": "",
       "seats_left": "",
@@ -15,7 +15,7 @@
       "fee_inr": "",
       "fee_usd": "",
       "link": "",
-      "draft": true
+      "draft": false
     }
   ]
 }

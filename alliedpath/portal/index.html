@@ -1665,7 +1665,7 @@ async function downloadReceipt(pid){
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(p.receiptNo)}</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#13232a;max-width:640px;margin:40px auto;padding:0 20px}h1{color:#0b1a30;margin:0}h1 span{color:#14a096}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:8px 0;border-bottom:1px solid #d3dedb}td:last-child{text-align:right}.big{font-size:28px;font-weight:700}.muted{color:#566a6f;font-size:13px}</style></head><body>
   <h1>Allied<span>Path</span></h1><div class="muted">Teach · Mentor · Guide · researchmed.in/alliedpath · WhatsApp ${esc(CFG.whatsapp)}</div><h2 style="margin-top:28px">Payment receipt</h2>
   <table><tr><td>Receipt no.</td><td><b>${esc(p.receiptNo)}</b></td></tr><tr><td>Date</td><td>${esc(fmtDate(p.date))}</td></tr><tr><td>Received from</td><td>${esc(s.name||"")}</td></tr>${s.studentId?`<tr><td>Student ID</td><td>${esc(s.studentId)}</td></tr>`:""}<tr><td>Program</td><td>${esc(s.program||"")}</td></tr><tr><td>Mode</td><td>${esc(lab(PAY_MODES,p.mode))}${p.ref?" · "+esc(p.ref):""}</td></tr><tr><td>Amount received</td><td class="big">${esc(money(p.amount))}</td></tr>${f.plan?`<tr><td>Balance after all payments</td><td>${esc(money(Math.max(0,f.due)))}</td></tr>`:""}</table>
-  <p class="muted">AlliedPath provides teaching, mentoring and guidance only and does not issue certificates. This receipt confirms payment for guidance services.</p></body></html>`;
+  <p class="muted">AlliedPath provides teaching, mentoring and guidance only; no diplomas or degrees are awarded. This receipt confirms payment for guidance services.</p></body></html>`;
   await save(p.receiptNo+".html",html);
 }
 const ACT={
