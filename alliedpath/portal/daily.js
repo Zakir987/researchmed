@@ -53,10 +53,12 @@
   ];
   function card(){
     var day=Math.floor(Date.parse(today())/864e5);
-    return '<section class="panel" style="margin-bottom:16px;border-color:var(--scrub)"><h2 style="justify-content:flex-start">✨ Today\'s boost</h2>'+
+    return '<section class="panel ap-boost" style="margin-bottom:16px;border-color:var(--scrub)"><h2 style="justify-content:flex-start">✨ Today\'s boost</h2>'+
       '<p style="font-size:1.2rem;font-weight:600;line-height:1.5;margin:0 0 10px">'+esc(QUOTES[day%QUOTES.length])+'</p>'+
       '<p class="small muted" style="margin:0">'+esc(TIPS[day%TIPS.length])+'</p></section>';
   }
+  /* the short line under the student's name (fx.js) steps aside, so there is one quote, not two */
+  document.head.insertAdjacentHTML("beforeend","<style>body:has(.ap-boost) .fx-spark{display:none}</style>");
   var base=studentPortal;
   studentPortal=function(){
     /* only the home tab of an approved student has the dashboard cards */
