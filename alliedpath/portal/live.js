@@ -67,7 +67,7 @@
   ACT.liveStart=function(sid){
     /* a room used on an earlier day, or past its limit, may be closed: take a new one */
     var s=S.sessions[sid]||{},old=free(s)&&s.liveAt&&Date.now()-Date.parse(s.liveAt)>=LIMIT*6e4;
-    start(sid,null,old).catch(function(e){toast(errText(e))})};
+    start(sid,null,old).catch(function(e){toast(errText(e))});
   };
   /* a fresh room for the same class: students' Join button moves to it by itself */
   ACT.liveRoom=function(sid){start(sid,null,true).catch(function(e){toast(errText(e))})};
