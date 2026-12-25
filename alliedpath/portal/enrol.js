@@ -8,6 +8,7 @@
 (function(){
   "use strict";
   var PORTAL="https://researchmed.in/alliedpath/portal/";
+  var GROUP="https://chat.whatsapp.com/BBoHcKUhNw0AEA9jTrvd2x";
   var MAILER_RE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
   var LOGIN_OK=["admitted","active"];
 
@@ -49,7 +50,7 @@
       L.push("• "+fmtDate(x.date)+(x.start?", "+time(x.start)+(x.end?" to "+time(x.end):"")+" IST":"")+" - "+x.title);
       if(x.link)L.push("  Join: "+x.link);
     });else L.push("Class dates and joining links will appear in your student portal.");
-    L.push("","YOUR STUDENT PORTAL",PORTAL,
+    L.push("","JOIN YOUR WHATSAPP GROUP",GROUP,"","YOUR STUDENT PORTAL",PORTAL,
       s.email?"Sign in with Google using "+s.email+", enter your name and the WhatsApp number you registered with, and tap Request access.":"Sign in with Google, enter your name and phone number, and tap Request access.",
       "","Please quote your Student ID in every message.","","Warm regards,","AlliedPath","WhatsApp "+(CFG.whatsapp||CFG_DEFAULT.whatsapp)+" · alliedpath@researchmed.in");
     return L.join("\n");
