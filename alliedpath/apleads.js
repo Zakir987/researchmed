@@ -9,7 +9,9 @@
   function clipMsg(s,n){return String(s==null?"":s).trim().slice(0,n)}
   function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
   document.addEventListener("submit",function(e){
-    var f=e.target;if(!f||f.id!=="ap-form")return;
+    var f=e.target;if(!f)return;
+    var reg=f.id==="reg-form"&&document.body.getAttribute("data-ap")==="student";
+    if(f.id!=="ap-form"&&!reg)return;
     try{
       if(f.checkValidity&&!f.checkValidity())return;
       var fd=new FormData(f);if(fd.get("_honey"))return;
@@ -17,6 +19,14 @@
         program:clip(fd.get("program"),120),role:clip(fd.get("role"),40),level:clip(fd.get("level"),80),want:clip(fd.get("want")||"interest",20),
         batch:clip(fd.get("batch"),120),slot:clip(fd.get("slot"),120),message:clipMsg(fd.get("message"),1500),page:clip(location.href,300),at:new Date().toISOString()};
       if(d.name.length<2)return;
+      if(reg){
+        /* the registration page asks a few extra things: keep them in the message */
+        var extra=[],add=function(l,v){v=clip(v,200);if(v)extra.push(l+": "+v)};
+        add("College",fd.get("college"));add("Wants help with",fd.getAll("needs").join(", "));
+        add("Preferred class time",fd.get("slot"));add("Heard about us",fd.get("source"));
+        if(d.message)extra.push(d.message);
+        d.message=clipMsg(extra.join("\n"),1500);
+      }
       if(d.want!=="seat")d.batch="";
       if(d.want!=="demo")d.slot="";
       var id="w"+d.at.slice(0,10).replace(/-/g,"")+"-"+hash((d.name+"|"+d.phone+"|"+d.email+"|"+d.want).toLowerCase());

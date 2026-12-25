@@ -1,0 +1,150 @@
+/* AlliedPath portal: enrolment approval.
+   - Website sign-ups (see leads.js) are listed as "Enrolment requests" with Approve / Not now.
+   - Approve puts the student in a batch, gives them a Student ID and prepares the confirmation message.
+   - The email goes by itself once the enrolment mailer is set up (integrations/enrol-mailer);
+     until then, and always for WhatsApp, it is one tap with the message already written.
+   - When an approved student asks for portal access with the same Google email and phone number
+     as their record, the login is linked without any manual step. */
+(function(){
+  "use strict";
+  var PORTAL="https://researchmed.in/alliedpath/portal/";
+  var MAILER_RE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+  var LOGIN_OK=["admitted","active"];
+
+  function waiting(){
+    var done=vals("students").filter(function(x){return LOGIN_OK.indexOf(x.status)>-1});
+    return vals("students").filter(function(s){return !done.some(function(x){return x.program===s.program&&x.email&&String(x.email).toLowerCase()===String(s.email).toLowerCase()&&digits(x.phone)===digits(s.phone)})&&s.status==="enquiry"&&s.source==="website"&&!s.declinedAt&&!/Asked a doubt\./.test(s.notes||"")})
+      .sort(function(a,b){return (b.createdAt||"").localeCompare(a.createdAt||"")});
+  }
+  function panel(){
+    var list=waiting();if(!list.length)return "";
+    return '<section class="panel" style="margin-bottom:16px;border-color:var(--scrub)"><h2>Enrolment requests <span class="pill teal">'+list.length+' waiting</span></h2><div class="list">'+
+      list.map(function(s){var batch=(/^Batch: (.+)$/m.exec(s.notes||"")||[])[1];
+        return '<div class="li"><div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc([s.program,s.qualification,batch&&"asked for "+batch].filter(Boolean).join(" · "))+'</div><div class="d">'+esc([s.phone,s.email].filter(Boolean).join(" · "))+'</div></div>'+
+        '<span class="actions"><button class="btn ghost" data-act="student" data-arg="'+esc(s.id)+'">View</button><button class="btn ghost" data-act="enrolDecline" data-arg="'+esc(s.id)+'">Not now</button><button class="btn primary" data-act="enrolApprove" data-arg="'+esc(s.id)+'">Approve</button></span></div>'}).join("")+'</div></section>';
+  }
+
+  function guessBatch(s){
+    var run=vals("batches").filter(function(b){return b.status!=="closed"});
+    var asked=((/^Batch: (.+)$/m.exec(s.notes||"")||[])[1]||"").trim().toLowerCase();
+    var hit=asked&&run.find(function(b){var n=String(b.name||"").toLowerCase();return n&&(asked.indexOf(n)>-1||n.indexOf(asked)>-1)});
+    if(hit)return hit.id;
+    var same=run.filter(function(b){return b.program===s.program});
+    return same.length===1?same[0].id:"";
+  }
+  function time(t){var m=/^(\d\d):(\d\d)/.exec(t||"");if(!m)return t||"";var h=+m[1];return ((h%12)||12)+":"+m[2]+(h<12?" am":" pm")}
+
+  function message(sid){
+    var s=S.students[sid],b=S.batches[s.batchId]||{},now=today();
+    var fac=(b.facultyIds||[]).map(function(f){return S.faculty[f]&&S.faculty[f].name}).filter(Boolean);
+    var next=vals("sessions").filter(function(x){return x.batchId===s.batchId&&x.status!=="cancelled"&&x.date>=now})
+      .sort(function(x,y){return (x.date+(x.start||"")).localeCompare(y.date+(y.start||""))}).slice(0,5);
+    var L=["Dear "+s.name+",","","Your enrolment on AlliedPath is confirmed.",""];
+    var add=function(l,v){if(v)L.push(l+": "+v)};
+    add("Student ID",s.studentId);add("Program",s.program||b.program);
+    L.push("","BATCH DETAILS");
+    add("Batch",b.name);add("Batch ID",b.code);add("Mode",b.mode&&lab(MODES,b.mode));add("Start date",b.startDate&&fmtDate(b.startDate));add("Schedule",b.schedule);add("Faculty",fac.join(", "));
+    L.push("","CLASS DETAILS");
+    if(next.length)next.forEach(function(x){
+      L.push("• "+fmtDate(x.date)+(x.start?", "+time(x.start)+(x.end?" to "+time(x.end):"")+" IST":"")+" - "+x.title);
+      if(x.link)L.push("  Join: "+x.link);
+    });else L.push("Class dates and joining links will appear in your student portal.");
+    L.push("","YOUR STUDENT PORTAL",PORTAL,
+      s.email?"Sign in with Google using "+s.email+", enter your name and the WhatsApp number you registered with, and tap Request access.":"Sign in with Google, enter your name and phone number, and tap Request access.",
+      "","Please quote your Student ID in every message.","","Warm regards,","AlliedPath","WhatsApp "+(CFG.whatsapp||CFG_DEFAULT.whatsapp)+" · alliedpath@researchmed.in");
+    return L.join("\n");
+  }
+  function waNumber(s){
+    var d=String(s.phone||"").replace(/\D/g,"").replace(/^0+/,"");
+    if(d.length===10&&(!s.country||/^(india|in)$/i.test(String(s.country).trim())))d="91"+d;
+    return d.length>=11?d:"";
+  }
+
+  async function sendMail(sid,text){
+    var s=S.students[sid],url=CFG.enrolMailer;
+    if(!url||!MAILER_RE.test(url)||!s.email)return {ok:false,off:true};
+    try{
+      var token=await firebase.auth().currentUser.getIdToken();
+      var r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token:token,to:s.email,subject:"Your AlliedPath enrolment is confirmed"+(s.studentId?" ("+s.studentId+")":""),body:text})});
+      var j=await r.json();
+      if(j&&j.ok){await put("students",sid,Object.assign({},S.students[sid],{confirmSentAt:new Date().toISOString()}));return {ok:true}}
+      return {ok:false,error:(j&&j.error)||"the mailer refused it"};
+    }catch(e){return {ok:false,error:"couldn't reach the mailer"}}
+  }
+
+  function show(sid,mail){
+    var s=S.students[sid];if(!s)return;
+    var text=message(sid),wa=waNumber(s),sub="Your AlliedPath enrolment is confirmed";
+    var note=mail.ok?"<b>Email sent to "+esc(s.email)+".</b>":mail.error?"<b>The email was not sent:</b> "+esc(mail.error)+". Use the Gmail button.":!s.email?"This student has no email address. Send it on WhatsApp.":"Send the confirmation with the buttons below. To have the email go by itself, set up the mailer under Settings.";
+    var m=document.getElementById("modal");
+    m.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><h2>Enrolment confirmed · '+esc(s.name)+'</h2><p class="small">'+note+'</p>'+
+      '<pre style="white-space:pre-wrap;font:inherit;font-size:.85rem;max-height:40vh;overflow:auto;border:1px solid var(--line,#d3dedb);border-radius:10px;padding:12px">'+esc(text)+'</pre>'+
+      '<div class="actions">'+(wa?'<a class="btn primary" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent(text)+'">Send on WhatsApp</a>':"")+
+      (s.email&&!mail.ok?'<a class="btn" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(s.email)+'&su='+encodeURIComponent(sub)+'&body='+encodeURIComponent(text)+'">Email with Gmail</a>':"")+
+      '</div><div class="sheetfoot"><span class="right"><button class="btn" data-act="closeModal">Close</button></span></div></div>';
+    m.hidden=false;
+  }
+
+  ACT.enrolApprove=function(sid){
+    var s=S.students[sid];if(!s)return;
+    if(!vals("batches").length){toast("Create a batch first, then approve");batchForm(null);return}
+    openForm({title:"Approve enrolment · "+s.name,submit:"Approve",fields:[
+      {key:"batchId",label:"Batch",type:"select",required:true,options:optBatches("Choose batch"),value:s.batchId||guessBatch(s),full:true},
+      {key:"mentorId",label:"Mentor",type:"select",options:optFaculty("No mentor"),value:s.mentorId||"",full:true}],
+      onSubmit:async function(v){
+        if(!v.batchId)throw new Error("Choose a batch.");
+        var b=S.batches[v.batchId]||{};
+        var d=assignStudentId(Object.assign({},S.students[sid],v,{status:"admitted",admitDate:today(),program:S.students[sid].program||b.program||"",updatedAt:new Date().toISOString()}),sid);
+        await put("students",sid,d);await syncStudent(sid);schedule();
+        var mail=await sendMail(sid,message(sid));
+        setTimeout(function(){show(sid,mail)},60);
+      }});
+  };
+  ACT.enrolDecline=function(sid){
+    var s=S.students[sid];if(!s)return;
+    openForm({title:"Remove this request?",intro:"<p>"+esc(s.name)+" stays in your enquiries, but leaves the approval list. No message is sent.</p>",fields:[],submit:"Remove from list",
+      onSubmit:async function(){await put("students",sid,Object.assign({},S.students[sid],{declinedAt:new Date().toISOString()}));toast("Removed from the list")}});
+  };
+  ACT.enrolMessage=function(sid){show(sid,{ok:false,off:true})};
+
+  /* lists, the student page and the mailer setting */
+  var dash=VIEWS.dashboard;VIEWS.dashboard=function(){return panel()+dash.apply(this,arguments)};
+  var studs=VIEWS.students;VIEWS.students=function(){
+    var html=studs.apply(this,arguments),s=ui.detail&&S.students[ui.detail];
+    if(!s)return panel()+html;
+    if(s.status==="enquiry")return '<div class="actions" style="margin-bottom:8px"><button class="btn primary" data-act="enrolApprove" data-arg="'+esc(ui.detail)+'">Approve enrolment</button></div>'+html;
+    if(LOGIN_OK.indexOf(s.status)>-1&&s.batchId)return '<div class="actions" style="margin-bottom:8px"><button class="btn" data-act="enrolMessage" data-arg="'+esc(ui.detail)+'">Enrolment message</button></div>'+html;
+    return html;
+  };
+  var sets=VIEWS.settings;VIEWS.settings=function(){
+    var html=sets.apply(this,arguments);if(!isAdmin())return html;
+    return html+'<section class="panel" style="margin-top:16px"><h2>Enrolment emails</h2><p class="small muted">'+(CFG.enrolMailer?"Automatic: the confirmation email goes as soon as you approve.":"Not automatic yet: after approving, you send with one tap.")+'</p><button class="btn" data-act="enrolSetup">'+(CFG.enrolMailer?"Change mailer link":"Add mailer link")+'</button></section>';
+  };
+  ACT.enrolSetup=function(){
+    openForm({title:"Automatic enrolment emails",intro:'<p class="small muted">Paste the web app link from the Apps Script mailer. Leave it empty to turn automatic email off.</p>',
+      fields:[{key:"url",label:"Web app link",type:"url",value:CFG.enrolMailer||"",full:true,placeholder:"https://script.google.com/macros/s/…/exec"}],
+      onSubmit:async function(v){var u=String(v.url||"").trim();if(u&&!MAILER_RE.test(u))throw new Error("The link should start with https://script.google.com/macros/s/ and end with /exec");
+        var d=await db.doc("settings/main").get();await db.doc("settings/main").set(Object.assign({},d.exists?d.data():{},{enrolMailer:u}));toast(u?"Automatic emails are on":"Automatic emails are off")}});
+  };
+
+  /* link the login of an approved student: same Google email AND same phone as the record */
+  var linking={};
+  function digits(x){return String(x||"").replace(/\D/g,"").slice(-10)}
+  async function autoLink(){
+    try{
+      if(!isStaff()||!user||loaded<expected)return;
+      var reqs=pendingReqs();if(!reqs.length)return;
+      var prof=await user.profiles(reqs.map(function(p){return p.by}));
+      for(var i=0;i<reqs.length;i++){
+        var uid=reqs[i].by,email=String((prof[uid]&&prof[uid].email)||"").trim().toLowerCase(),ph=digits(reqLabel(reqs[i]).phone);
+        if(linking[uid]||!email||ph.length<8)continue;
+        var m=vals("students").filter(function(s){return !s.linkedUid&&LOGIN_OK.indexOf(s.status)>-1&&String(s.email||"").trim().toLowerCase()===email&&digits(s.phone)===ph});
+        if(m.length!==1)continue;
+        linking[uid]=true;
+        try{await linkUid(m[0].id,uid);toast("Portal opened for "+m[0].name);schedule()}finally{delete linking[uid]}
+      }
+    }catch(e){}
+  }
+  setInterval(autoLink,5000);
+  try{schedule()}catch(e){}
+})();

@@ -1762,7 +1762,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("submit",async e=>{
   if(e.target.dataset.submit!=="saveCfg")return;e.preventDefault();
   const progs=document.getElementById("cfg_programs").value.split("\n").map(x=>x.trim()).filter(Boolean);
-  const d={programs:progs.length?progs:CFG_DEFAULT.programs,attendanceMin:Math.min(100,Math.max(0,Number(document.getElementById("cfg_att").value)||75)),currency:document.getElementById("cfg_cur").value.trim()||"₹",receiptPrefix:document.getElementById("cfg_pre").value.trim()||"AP",whatsapp:document.getElementById("cfg_wa").value.trim()};
+  const d={...(CFG.enrolMailer?{enrolMailer:CFG.enrolMailer}:{}),programs:progs.length?progs:CFG_DEFAULT.programs,attendanceMin:Math.min(100,Math.max(0,Number(document.getElementById("cfg_att").value)||75)),currency:document.getElementById("cfg_cur").value.trim()||"₹",receiptPrefix:document.getElementById("cfg_pre").value.trim()||"AP",whatsapp:document.getElementById("cfg_wa").value.trim()};
   try{CFG={...CFG,...d};await db.doc("settings/main").set(d);toast("Settings saved")}catch(err){toast(errText(err))}
 });
 boot();
@@ -1810,6 +1810,7 @@ ACT.importBackup=()=>openForm({title:"Import a backup",intro:`<p class="small mu
 <script src="quiz.js?v=1"></script>
 <script src="idcard.js?v=1"></script>
 <script src="fixes.js?v=1"></script>
+<script src="enrol.js?v=1"></script>
 <script src="../certs/render.js?v=2"></script>
 <script src="certs.js?v=1"></script>
 </body></html>
