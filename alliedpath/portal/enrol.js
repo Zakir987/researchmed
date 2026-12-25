@@ -117,8 +117,23 @@
   };
   ACT.enrolMessage=function(sid){show(sid,{ok:false,off:true})};
 
+  /* "Remove" on an access request. The database lets only the student erase the request itself,
+     so the portal remembers that you removed it. It shows again if the student asks again. */
+  var allReqs=pendingReqs;
+  pendingReqs=function(){var h=CFG.reqHidden||{};return allReqs().filter(function(p){return !(h[p.by]>=(p.updatedAt||0))})};
+  ACT.reqRemove=async function(uid){
+    var p=allReqs().find(function(x){return x.by===uid});if(!p)return;
+    try{
+      var d=await db.doc("settings/main").get(),cur=d.exists?d.data():{},h=Object.assign({},cur.reqHidden);
+      h[uid]=Math.max(Date.now(),p.updatedAt||0);
+      await db.doc("settings/main").set(Object.assign({},cur,{reqHidden:h}));
+      CFG=Object.assign({},CFG,{reqHidden:h});schedule();toast("Request removed");
+    }catch(e){toast(errText(e))}
+  };
+  function withRemove(html){return html.replace(/<button class="btn primary" data-act="linkReq" data-arg="([^"]*)">/g,'<span class="actions"><button class="btn ghost" data-act="reqRemove" data-arg="$1">Remove</button>$&').replace(/(data-act="linkReq" data-arg="[^"]*">Link<\/button>)/g,"$1</span>")}
+
   /* lists, the student page and the mailer setting */
-  var dash=VIEWS.dashboard;VIEWS.dashboard=function(){return panel()+dash.apply(this,arguments)};
+  var dash=VIEWS.dashboard;VIEWS.dashboard=function(){return panel()+withRemove(dash.apply(this,arguments))};
   var studs=VIEWS.students;VIEWS.students=function(){
     var html=studs.apply(this,arguments),s=ui.detail&&S.students[ui.detail];
     if(!s)return panel()+html;
@@ -143,7 +158,7 @@
   async function autoLink(){
     try{
       if(!isStaff()||!user||loaded<expected)return;
-      var reqs=pendingReqs();if(!reqs.length)return;
+      var reqs=allReqs();if(!reqs.length)return;
       var prof=await user.profiles(reqs.map(function(p){return p.by}));
       for(var i=0;i<reqs.length;i++){
         var uid=reqs[i].by,email=String((prof[uid]&&prof[uid].email)||"").trim().toLowerCase(),ph=digits(reqLabel(reqs[i]).phone);
