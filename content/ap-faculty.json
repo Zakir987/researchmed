@@ -12,6 +12,19 @@
       "linkedin": "",
       "order": 2,
       "draft": false
+    },
+    {
+      "title": "Dr. Anas Khan",
+      "designation": "Faculty, Anatomy & Physiology",
+      "qualification": "",
+      "institution": "",
+      "highlights": "Teaches Anatomy & Physiology, Clear foundations in human structure and function",
+      "subjects": "Anatomy, Physiology",
+      "bio": "Anatomy & Physiology faculty at AlliedPath. Explore the structure of the human body and the science behind how it works.",
+      "photo": "/media/people/anas-khan.webp",
+      "linkedin": "",
+      "order": 3,
+      "draft": false
     }
   ]
 }
