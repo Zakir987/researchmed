@@ -60,6 +60,11 @@
     return d.length>=11?d:"";
   }
 
+  /* opens the student's own chat with the message typed; you press Send */
+  function waLink(num,text){
+    var phone=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return (phone?"https://wa.me/"+num+"?text=":"https://web.whatsapp.com/send?phone="+num+"&text=")+encodeURIComponent(text);
+  }
   async function sendMail(sid,text){
     var s=S.students[sid],url=CFG.enrolMailer;
     if(!url||!MAILER_RE.test(url)||!s.email)return {ok:false,off:true};
@@ -79,7 +84,7 @@
     var m=document.getElementById("modal");
     m.innerHTML='<div class="sheet" role="dialog" aria-modal="true"><h2>Enrolment confirmed · '+esc(s.name)+'</h2><p class="small">'+note+'</p>'+
       '<pre style="white-space:pre-wrap;font:inherit;font-size:.85rem;max-height:40vh;overflow:auto;border:1px solid var(--line,#d3dedb);border-radius:10px;padding:12px">'+esc(text)+'</pre>'+
-      '<div class="actions">'+(wa?'<a class="btn primary" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/'+wa+'?text='+encodeURIComponent(text)+'">Send on WhatsApp</a>':"")+
+      '<div class="actions">'+(wa?'<a class="btn primary" style="text-decoration:none" target="_blank" rel="noopener" href="'+esc(waLink(wa,text))+'">Send on WhatsApp</a>':"")+
       (s.email&&!mail.ok?'<a class="btn" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(s.email)+'&su='+encodeURIComponent(sub)+'&body='+encodeURIComponent(text)+'">Email with Gmail</a>':"")+
       '</div><div class="sheetfoot"><span class="right"><button class="btn" data-act="closeModal">Close</button></span></div></div>';
     m.hidden=false;
@@ -94,8 +99,13 @@
       onSubmit:async function(v){
         if(!v.batchId)throw new Error("Choose a batch.");
         var b=S.batches[v.batchId]||{};
+        /* the window has to open during the click, before anything is saved, or the browser blocks it */
+        var chat=waNumber(S.students[sid])?window.open("about:blank","ap-whatsapp"):null;
+        try{
         var d=assignStudentId(Object.assign({},S.students[sid],v,{status:"admitted",admitDate:today(),program:S.students[sid].program||b.program||"",updatedAt:new Date().toISOString()}),sid);
         await put("students",sid,d);await syncStudent(sid);schedule();
+        }catch(err){if(chat)chat.close();throw err}
+        if(chat){chat.opener=null;chat.location.href=waLink(waNumber(d),message(sid))}
         var mail=await sendMail(sid,message(sid));
         setTimeout(function(){show(sid,mail)},60);
       }});
