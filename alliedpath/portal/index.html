@@ -623,6 +623,7 @@ function summaryFor(sid){
 async function syncStudent(sid){
   const st=S.students[sid];if(!st||!st.linkedUid||!db)return;
   try{
+    if(st.status==="dropped"){await removeAccess(st.linkedUid,st.name);synced["v"+sid]="removed";synced["f"+sid]=null;return}
     const sum=summaryFor(sid);const k=JSON.stringify(sum);
     if(synced["v"+sid]!==k){synced["v"+sid]=k;await db.doc("studentview/"+st.linkedUid).set({...sum,updatedAt:nowISO()})}
     if(isAdmin()){const fs=feeSummaryFor(sid);
@@ -644,6 +645,21 @@ function assignStudentId(d,selfId){
   if(d.studentId&&d.studentId.startsWith(b.code+"-"))return d;
   let max=0;for(const [id,x] of Object.entries(S.students)){if(id!==selfId&&x.studentId&&x.studentId.startsWith(b.code+"-")){const n=parseInt(x.studentId.slice(b.code.length+1),10);if(n>max)max=n}}
   return {...d,studentId:b.code+"-"+String(max+1).padStart(3,"0")};
+}
+/* what a removed student sees is only this marker: no record, fees or classes */
+async function removeAccess(uid,name){
+  const cur=await db.doc("studentview/"+uid).get();
+  if(cur.exists&&cur.data().removed)return;
+  /* an old request from this login must not bring the record back; a new one will */
+  const req=peersList.find(p=>p.by===uid&&p.presence&&p.presence.req);
+  if(req){const d=await db.doc("settings/main").get(),c=d.exists?d.data():{},h=Object.assign({},c.reqHidden);h[uid]=Math.max(h[uid]||0,req.updatedAt||0);await db.doc("settings/main").set(Object.assign({},c,{reqHidden:h}));CFG={...CFG,reqHidden:h}}
+  await db.doc("studentview/"+uid).set({removed:true,name:String(name||""),removedAt:nowISO()});
+  if(isAdmin())try{await db.doc("studentfees/"+uid).delete()}catch(e){}
+}
+async function removeStudent(sid){
+  const st=S.students[sid]||{};
+  if(st.linkedUid)await removeAccess(st.linkedUid,st.name);
+  await del("students",sid);
 }
 async function syncMany(ids){for(const id of new Set(ids))await syncStudent(id)}
 
@@ -686,7 +702,7 @@ function startStudent(){
   let f1=true,f2=true,f3=true;
   loadQueue();if(queue.length)pushQueue();
   db.collection("studentview/"+myId+"/reviews").onSnapshot(sn=>{const o={};sn.docs.forEach(d=>{o[d.id]=d.data()});REV=o;if(f3){f3=false;loaded++}schedule()},()=>{if(f3){f3=false;loaded++}schedule()});
-  db.doc("studentview/"+myId).onSnapshot(d=>{SV=d.exists?d.data():null;applyAcks();if(SV&&ui.reqSent&&room){ui.reqSent=false;room.presence({req:null}).catch(()=>{})}if(f1){f1=false;loaded++}schedule()},()=>{SV=null;if(f1){f1=false;loaded++}schedule()});
+  db.doc("studentview/"+myId).onSnapshot(d=>{SV=d.exists?d.data():null;applyAcks();if(SV&&!SV.removed&&ui.reqSent&&room){ui.reqSent=false;room.presence({req:null}).catch(()=>{})}if(f1){f1=false;loaded++}schedule()},()=>{SV=null;if(f1){f1=false;loaded++}schedule()});
   db.doc("studentfees/"+myId).onSnapshot(d=>{SF=d.exists?d.data():null;if(f2){f2=false;loaded++}schedule()},()=>{SF=null;if(f2){f2=false;loaded++}schedule()});
 }
 
@@ -698,7 +714,7 @@ function render(){
   const act=document.activeElement;const focusId=act&&act.id&&app.contains(act)?act.id:null;
   const selS=focusId&&act.selectionStart!=null?act.selectionStart:null;
   const pv=isStaff()&&ui.preview&&S.students[ui.preview];
-  const key=[role,pv?"pv:"+ui.preview:view,ui.detail||"",(role==="student"||pv)?ui.sTab:"",loaded>=expected?"L":"l",role==="student"?(SV?"s1":"s0"):"",ui.test?"t"+ui.test.i:"",ui.testIntro||"",ui.testDone?"done":"",ui.assess||""].join("|");
+  const key=[role,pv?"pv:"+ui.preview:view,ui.detail||"",(role==="student"||pv)?ui.sTab:"",loaded>=expected?"L":"l",role==="student"?(SV?(SV.removed?"s2":"s1"):"s0"):"",ui.test?"t"+ui.test.i:"",ui.testIntro||"",ui.testDone?"done":"",ui.assess||""].join("|");
   const animate=key!==lastKey;lastKey=key;
   try{
     if(role==="loading")app.innerHTML=splash("Opening AlliedPath…","Connecting to the portal.");
@@ -1260,12 +1276,19 @@ function studentPortal(){
   const noticeHTML=`<section class="panel"><h2>Notices</h2>${notices.length?`<div class="list">${notices.slice(0,6).map(n=>`<div class="li"><div><div class="t">${n.pinned?pill("Pinned","amber")+" ":""}${esc(n.title)}</div><div class="d" style="white-space:pre-wrap">${esc(n.body)}</div></div><span class="when">${esc(fmtShort(n.date))}</span></div>`).join("")}</div>`:`<p class="muted">No notices right now.</p>`}</section>`;
   const facs=vals("faculty").sort((a,b)=>a.name.localeCompare(b.name));
   const facGrid=facs.length?`<div class="fgrid stagger">${facs.map((f,i)=>`<button class="fcard" data-act="facProfile" data-arg="${f.id}" style="--i:${i}">${avatar(f)}<h3>${esc(f.name)}</h3><span class="meta">${esc([f.designation,f.institution].filter(Boolean).join(", "))}</span>${f.qualification?`<span class="tags"><span class="tag">${esc(f.qualification)}</span></span>`:""}<span class="link small">View profile</span></button>`).join("")}</div>`:`<p class="muted">Faculty profiles will appear here.</p>`;
-  if(!sv){
+  const gone=!!(sv&&sv.removed);
+  if(!sv||gone){
     let req;
     if(!room)req=`<div class="note">Message AlliedPath on WhatsApp at <b class="mono">${esc(wa)}</b> with your full name. Once the office links your account, your dashboard appears here.</div>`;
     else if(ui.reqSent)req=`<section class="panel" style="border-color:var(--scrub)"><h2 style="justify-content:flex-start"><span class="dot-live"></span> Details sent</h2><p>Once the AlliedPath office approves you, your dashboard opens here by itself. You can close this page and sign in again later.</p><p class="small muted">To speed it up, WhatsApp <b class="mono" style="user-select:all">${esc(wa)}</b> saying you have sent your details.</p><button class="btn" data-act="reqCancel">Edit my details</button></section>`;
     else req=`<section class="panel"><h2>Enrol and get your student portal</h2><p class="small muted">Fill in your details. The AlliedPath office checks them and opens your portal once approved.</p><div class="form"><label class="field"><span>Full name *</span><input id="reqName" data-input="reqName" value="${esc(ui.reqName)}" autocomplete="name"></label><label class="field"><span>Phone / WhatsApp *</span><input id="reqPhone" data-input="reqPhone" type="tel" value="${esc(ui.reqPhone)}" autocomplete="tel"></label><label class="field"><span>Program *</span><select id="reqProgram" data-input="reqProgram">${optPrograms(ui.reqProgram).map(([v,l])=>`<option value="${esc(v)}"${v===(ui.reqProgram||"")?" selected":""}>${esc(l)}</option>`).join("")}</select></label><label class="field"><span>University / college name *</span><input id="reqCollege" data-input="reqCollege" value="${esc(ui.reqCollege||"")}" autocomplete="organization"></label><label class="field"><span>Qualification / year of study</span><input id="reqQual" data-input="reqQual" value="${esc(ui.reqQual||"")}" placeholder="e.g. BSc AOTT 2nd year"></label><label class="field"><span>City</span><input id="reqCity" data-input="reqCity" value="${esc(ui.reqCity||"")}" autocomplete="address-level2"></label><label class="field full"><span>Student ID, if you have one</span><input id="reqSid" data-input="reqSid" value="${esc(ui.reqSid)}" placeholder="e.g. AP-AOTT-2701-007"></label><div class="full"><button class="btn primary" data-act="reqLink">Submit details</button></div></div></section>`;
     const hero=`<section class="hero">${blobs}<div class="hero-in" style="${g}"><div><p class="eyebrow">${greet} <span class="wave">👋</span></p><h1>Welcome to AlliedPath${me&&me.name?", "+esc(me.name.split(" ")[0]):""}</h1><p class="sub">One quick step and your classes, notes and progress open here.</p></div></div></section>`;
+    if(gone){
+      const nm=String(sv.name||(me&&me.name)||"").split(" ")[0];
+      const bye=`<section class="hero">${blobs}<div class="hero-in" style="${g}"><div><p class="eyebrow">${greet} <span class="wave">👋</span></p><h1>Your journey isn't over${nm?", "+esc(nm):""}</h1><p class="sub">Every skilled technologist was once a student who decided to start again.</p></div></div></section>`;
+      const back=ui.rejoin||ui.reqSent?req:`<section class="panel" style="text-align:center"><h2 style="justify-content:center">Come back and learn with us</h2><p>Your AlliedPath portal is closed for now. The theatre, the ICU and your patients need people who keep learning, and one step is enough to begin again.</p><button class="btn primary" data-act="rejoin">Join AlliedPath again</button><p class="small muted" style="margin-top:12px">Questions? WhatsApp <b class="mono" style="user-select:all">${esc(wa)}</b></p></section>`;
+      return top+bye+main(back);
+    }
     return top+hero+main(`<div>${req}</div><div class="grid2" style="margin-top:16px">${noticeHTML}${help}</div><section class="section"><h2>Meet your faculty</h2>${facGrid}</section>`);
   }
   const first=(sv.name||"").split(" ")[0]||"there";
@@ -1482,7 +1505,7 @@ function studentForm(id){
     {key:"batchId",label:"Batch",type:"select",options:optBatches(),value:s.batchId||""},{key:"mentorId",label:"Mentor",type:"select",options:optFaculty("No mentor"),value:s.mentorId||""},
     {key:"source",label:"How they found us",type:"select",options:SOURCES,value:s.source},{key:"enquiryDate",label:"Enquiry date",type:"date",value:s.enquiryDate},
     {key:"notes",label:"Notes",type:"textarea",full:true,value:s.notes}],
-    danger:id?{label:"Delete student",run:async()=>{await del("students",id);ui.detail=null;toast("Student deleted")}}:null,
+    danger:id?{label:"Delete student",run:async()=>{await removeStudent(id);ui.detail=null;toast("Student removed. Their portal is closed.")}}:null,
     onSubmit:async v=>{let d={...s,...v};if(!id)d.createdAt=nowISO();d=assignStudentId(d,id);if(["admitted","active"].includes(v.status)&&!d.admitDate)d.admitDate=today();d.updatedAt=nowISO();
       const nid=await put("students",id,d);await syncStudent(nid);toast(id?"Student updated":"Student added");if(!id){ui.detail=nid;view="students"}}});
 }
@@ -1723,6 +1746,7 @@ const ACT={
     if(!ui.reqProgram){toast("Choose your program");return}
     if(String(ui.reqCollege||"").trim().length<2){toast("Enter your university or college name");return}
     btn.disabled=true;try{await room.presence({req:{name:name.slice(0,80),phone:phone.slice(0,30),sid:ui.reqSid.trim().slice(0,30),program:ui.reqProgram,college:String(ui.reqCollege||"").trim().slice(0,120),qualification:String(ui.reqQual||"").trim().slice(0,80),city:String(ui.reqCity||"").trim().slice(0,60),at:Date.now()}});ui.reqSent=true;render()}catch(e){btn.disabled=false;toast("Couldn't send the request. Check your connection and try again.")}},
+  rejoin:()=>{ui.rejoin=true;render()},
   reqCancel:()=>{ui.reqSent=false;if(room)room.presence({req:null}).catch(()=>{});render()},
   unlinkStudent:async a=>{const st=S.students[a];if(!st)return;openForm({title:"Unlink portal login?",intro:`<p>${esc(st.name)} will no longer see their record. You can link them again later.</p>`,fields:[],submit:"Unlink",onSubmit:async()=>{const old=st.linkedUid;const d={...st};delete d.linkedUid;await put("students",a,d);await clearPortal(old);toast("Unlinked")}})},
   closeModal:()=>closeModal(), formSubmit:(a,btn)=>submitForm(btn),
@@ -1813,7 +1837,7 @@ ACT.importBackup=()=>openForm({title:"Import a backup",intro:`<p class="small mu
 <script src="quiz.js?v=1"></script>
 <script src="idcard.js?v=1"></script>
 <script src="fixes.js?v=1"></script>
-<script src="enrol.js?v=6"></script>
+<script src="enrol.js?v=7"></script>
 <script src="../certs/render.js?v=2"></script>
 <script src="certs.js?v=1"></script>
 </body></html>

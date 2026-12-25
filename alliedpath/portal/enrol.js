@@ -191,9 +191,10 @@
     var clip=function(v,n){return String(v||"").trim().slice(0,n)};
     if(!email||!clip(r.name,80))return;
     var all=vals("students");
-    if(all.some(function(s){return s.linkedUid===uid}))return;
+    var linked=all.find(function(s){return s.linkedUid===uid});
+    if(linked&&linked.status!=="dropped")return;
     var same=function(s){return String(s.email||"").trim().toLowerCase()===email};
-    var mine=all.find(function(s){return s.reqUid===uid})||all.find(function(s){return !s.linkedUid&&s.status==="enquiry"&&!s.declinedAt&&same(s)});
+    var mine=linked||all.find(function(s){return s.reqUid===uid})||all.find(function(s){return !s.linkedUid&&s.status==="enquiry"&&!s.declinedAt&&same(s)});
     /* someone already approved with this email or phone: leave it for linking, don't make a second record */
     if(!mine&&all.some(function(s){return LOGIN_OK.indexOf(s.status)>-1&&(same(s)||(ph.length>=8&&digits(s.phone)===ph))}))return;
     var at=new Date().toISOString(),sid=mine?mine.id:"req-"+uid;
@@ -201,6 +202,7 @@
     var ref=db.doc("students/"+sid),cur=await ref.get(),d=cur.exists?cur.data():null;
     if(!d)d=Object.assign({country:"India",email:email,status:"enquiry",source:"website",enquiryDate:today(),createdAt:at,notes:"Submitted in the student portal."},sent);
     else Object.keys(sent).forEach(function(k){if(sent[k]&&(!d[k]||sid==="req-"+uid&&d.status==="enquiry"))d[k]=sent[k]});
+    if(d.status==="dropped"){d=Object.assign({},d,{status:"enquiry",source:"website"});delete d.declinedAt;delete d.linkedUid;delete d.batchId}
     d.reqUid=uid;d.updatedAt=at;
     await put("students",sid,d);
     var st=await db.doc("settings/main").get(),c=st.exists?st.data():{},h=Object.assign({},c.reqHidden);
