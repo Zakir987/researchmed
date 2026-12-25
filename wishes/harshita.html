@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Happy Birthday Harshita</title>
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:title" content="Happy Birthday Harshita! 🎂">
+<meta property="og:description" content="A little surprise for you. Tap the cake.">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#2a1445;--bg2:#7a2e6b;--ink:#fff6ee;--gold:#ffd166;--pink:#ff7aa2}
+body{margin:0;min-height:100vh;overflow-x:hidden;background:linear-gradient(160deg,var(--bg1),var(--bg2));color:var(--ink);font-family:Poppins,system-ui,sans-serif;text-align:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:40px 22px}
+h1{font-family:'Dancing Script',cursive;font-size:clamp(2.8rem,13vw,4.6rem);line-height:1.1;margin:0;color:var(--gold);animation:pop 1s ease both}
+h1 span{display:block;color:var(--ink);font-size:1.15em}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.balloon{position:fixed;bottom:-140px;width:52px;height:66px;border-radius:50%;opacity:.75;animation:rise linear infinite;pointer-events:none}
+.balloon::after{content:"";position:absolute;left:25px;top:66px;width:1px;height:50px;background:#fff8}
+@keyframes rise{to{transform:translateY(-125vh) rotate(8deg)}}
+</style>
+<div id="sky" aria-hidden="true"></div>
+<main>
+<h1>Happy Birthday<span>Harshita!</span></h1>
+<p>A little cake for you. Make a wish, then tap it.</p>
+
+<style>
+#cake{background:none;border:0;cursor:pointer;width:100%;max-width:280px;padding:0}
+#cake:focus-visible{outline:3px solid var(--gold);border-radius:16px}
+.flame{transform-origin:center bottom;transform-box:fill-box;animation:flick .5s ease-in-out infinite alternate;transition:opacity .5s}
+@keyframes flick{to{transform:scale(1.15,.85) rotate(5deg)}}
+.out .flame{opacity:0}
+#wish{display:none;background:#ffffff1c;border:1px solid #ffffff40;border-radius:20px;padding:22px;line-height:1.7;animation:pop .8s ease both}
+#wish b{color:var(--gold);font-family:'Dancing Script',cursive;font-size:1.8rem}
+#again{margin-top:14px;background:var(--pink);color:#2a1445;border:0;border-radius:99px;padding:11px 24px;font:600 1rem Poppins,sans-serif;cursor:pointer}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:2}
+</style>
+<button id="cake" aria-label="Blow out the candles">
+<svg viewBox="0 0 240 200" width="100%">
+<g fill="#ffd166"><ellipse class="flame" cx="80" cy="38" rx="7" ry="12"/><ellipse class="flame" cx="120" cy="30" rx="7" ry="12"/><ellipse class="flame" cx="160" cy="38" rx="7" ry="12"/></g>
+<g fill="#8fe3ff"><rect x="76" y="50" width="8" height="34" rx="3"/><rect x="116" y="42" width="8" height="42" rx="3"/><rect x="156" y="50" width="8" height="34" rx="3"/></g>
+<rect x="55" y="82" width="130" height="46" rx="12" fill="#ff7aa2"/>
+<path d="M55 96q11 16 22 0t22 0t21 0t22 0t21 0t22 0v-4q0-10-12-10H67q-12 0-12 10z" fill="#fff6ee"/>
+<rect x="32" y="126" width="176" height="56" rx="14" fill="#c94f8c"/>
+<path d="M32 142q11 15 22 0t22 0t22 0t22 0t22 0t22 0t22 0t22 0v-3q0-13-14-13H46q-14 0-14 13z" fill="#fff6ee"/>
+<rect x="18" y="182" width="204" height="9" rx="4" fill="#ffd166"/>
+</svg>
+</button>
+<div id="wish" role="status">
+<b>Dear Harshita,</b>
+<p>May this year bring you good health, big smiles and every success you are working towards. Keep shining, keep growing, and may your day be as lovely as the joy you share with others.</p>
+<p>Wishing you a wonderful birthday!<br>Warm wishes,<br><strong>Dr. Zakir</strong></p>
+<button id="again">Celebrate again 🎉</button>
+</div>
+</main>
+<canvas id="c" aria-hidden="true"></canvas>
+<script>
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colors=['#ffd166','#ff7aa2','#8fe3ff','#b9f18c','#c9a7ff'];
+if(!calm)for(let i=0;i<9;i++){const b=document.createElement('div');b.className='balloon';b.style.cssText=`left:${i*11+2}%;background:${colors[i%5]};animation-duration:${9+Math.random()*8}s;animation-delay:${-Math.random()*12}s`;document.getElementById('sky').append(b)}
+const c=document.getElementById('c'),x=c.getContext('2d');let bits=[],run=false;
+function size(){c.width=innerWidth;c.height=innerHeight}size();addEventListener('resize',size);
+function burst(){if(calm)return;for(let i=0;i<180;i++)bits.push({x:Math.random()*c.width,y:-Math.random()*c.height*.7,v:2+Math.random()*3,d:Math.random()*2-1,r:Math.random()*6,c:colors[i%5]});if(!run){run=true;draw()}}
+function draw(){x.clearRect(0,0,c.width,c.height);bits=bits.filter(p=>p.y<c.height);for(const p of bits){p.y+=p.v;p.x+=p.d;p.r+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-4,-6,8,12);x.restore()}if(bits.length)requestAnimationFrame(draw);else run=false}
+const cake=document.getElementById('cake'),wish=document.getElementById('wish');
+cake.onclick=()=>{cake.classList.add('out');wish.style.display='block';burst();wish.scrollIntoView({behavior:calm?'auto':'smooth',block:'nearest'})};
+document.getElementById('again').onclick=burst;
+</script>
+</body>
+</html>
