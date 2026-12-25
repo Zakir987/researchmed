@@ -1,4 +1,4 @@
-/* AlliedPath hero: surgical-light spotlight, journey monitor, faculty badges */
+/* AlliedPath hero: ECG intro, surgical-light spotlight, journey monitor, faculty badges */
 (function () {
   "use strict";
   var REDUCE = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,8 +22,23 @@
     });
   })(h1);
 
-  // ---------- the entry journey (journey.js) plays first; the hero animates when it opens ----------
-  if (window.apJourney) window.apJourney.then(go); else go();
+  // ---------- intro: one heartbeat opens the theatre (once per visit) ----------
+  var seen = false;
+  try { seen = sessionStorage.getItem("ap-intro") === "1"; sessionStorage.setItem("ap-intro", "1"); } catch (e) {}
+  if (REDUCE || seen || window.scrollY > 50 || location.hash || /[?&](want|role)=/.test(location.search)) { go(); }
+  else {
+    var ov = document.createElement("div");
+    ov.className = "hx-intro"; ov.setAttribute("aria-hidden", "true");
+    ov.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" d="M0 50 L38 50 L40.5 46 L43 50 L48 50 L49.5 56 L52 6 L54.5 64 L56 50 L60 50 L62.5 45 L65 50 L100 50"/></svg><i class="flash"></i><small>AlliedPath</small>';
+    document.body.appendChild(ov);
+    var done = false;
+    var open = function () {
+      if (done) return; done = true; go(); ov.classList.add("open");
+      setTimeout(function () { ov.remove(); }, 1100);
+    };
+    ov.addEventListener("click", open);
+    setTimeout(open, 1050);
+  }
 
   // ---------- surgical light follows the pointer (wanders on touch) ----------
   var lit = hero.querySelector(".ph.lit"), lamp = hero.querySelector(".lamp"), phs = hero.querySelectorAll(".ph");

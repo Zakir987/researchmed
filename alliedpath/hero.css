@@ -1,6 +1,20 @@
 /* AlliedPath hero: theatre photo + surgical light + journey monitor; five-step journey; faculty badges */
 @property --r{syntax:"<length>";inherits:false;initial-value:0px}
 
+/* ---------- intro: an ECG beat switches the theatre light on ---------- */
+.hx-intro{position:fixed;inset:0;z-index:200;background:#061416;display:grid;place-items:center;cursor:pointer;
+  -webkit-mask:radial-gradient(circle at 52% 50%,transparent var(--r),#000 calc(var(--r) + 1px));
+          mask:radial-gradient(circle at 52% 50%,transparent var(--r),#000 calc(var(--r) + 1px))}
+.hx-intro svg{position:absolute;left:0;top:50%;width:100%;height:120px;transform:translateY(-50%);overflow:visible}
+.hx-intro svg{clip-path:inset(0 100% 0 0);animation:hxTrace 1s cubic-bezier(.5,0,.6,1) forwards}
+.hx-intro path{fill:none;stroke:#34C3A0;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 6px #34C3A0) drop-shadow(0 0 18px rgba(52,195,160,.6))}
+.hx-intro .flash{position:absolute;left:52%;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#fff;opacity:0;box-shadow:0 0 40px 18px rgba(255,236,190,.9),0 0 120px 60px rgba(52,195,160,.5);animation:hxFlash .5s .62s ease-out forwards}
+.hx-intro small{position:absolute;bottom:28px;left:0;right:0;text-align:center;font:600 .72rem var(--sans);letter-spacing:.3em;text-transform:uppercase;color:#4E7B74}
+.hx-intro.open{animation:hxOpen 1s cubic-bezier(.7,0,.25,1) forwards}
+@keyframes hxTrace{to{clip-path:inset(0 0 0 0)}}
+@keyframes hxFlash{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1.6)}100%{opacity:.9;transform:scale(1)}}
+@keyframes hxOpen{to{--r:160vmax}}
+
 /* ---------- hero ---------- */
 .hero.hx{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:#0A1D20;isolation:isolate}
 .hx .ph{position:absolute;inset:-4% -2% -8%;z-index:-3;overflow:hidden;will-change:transform}
@@ -166,4 +180,4 @@
 @keyframes sway{from{transform:rotate(-1.4deg)}to{transform:rotate(1.4deg)}}
 @media (max-width:560px){.badge{width:min(300px,100%)}.badges{gap:70px 0}}
 @media (prefers-reduced-motion:reduce){.badge.rv{opacity:1!important;transform:none!important;animation:none!important}.badge .sw,.pic{animation:none!important}.bd{transition:none}}
-@media (prefers-reduced-motion:reduce){.hx .ph img{animation:none;transform:none}.hx h1 .w,.hx .fx{opacity:1!important;transform:none!important;filter:none!important}}
+@media (prefers-reduced-motion:reduce){.hx .ph img{animation:none;transform:none}.hx h1 .w,.hx .fx{opacity:1!important;transform:none!important;filter:none!important}.hx-intro{display:none}}
