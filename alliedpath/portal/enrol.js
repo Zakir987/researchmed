@@ -21,7 +21,7 @@
   }
   function needsBatch(){return vals("students").filter(function(s){return s.status==="admitted"&&!s.batchId&&s.source==="website"})}
   function row(s,buttons){var batch=(/^Batch: (.+)$/m.exec(s.notes||"")||[])[1];
-    return '<div class="li"><div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc([s.program,s.qualification,s.city,batch&&"asked for "+batch].filter(Boolean).join(" · "))+'</div><div class="d">'+esc([s.phone,s.email].filter(Boolean).join(" · "))+'</div></div><span class="actions"><button class="btn ghost" data-act="student" data-arg="'+esc(s.id)+'">View</button>'+buttons+'</span></div>';
+    return '<div class="li"><div><div class="t">'+esc(s.name)+'</div><div class="d">'+esc([s.program,s.college,s.qualification,s.city,batch&&"asked for "+batch].filter(Boolean).join(" · "))+'</div><div class="d">'+esc([s.phone,s.email].filter(Boolean).join(" · "))+'</div></div><span class="actions"><button class="btn ghost" data-act="student" data-arg="'+esc(s.id)+'">View</button>'+buttons+'</span></div>';
   }
   function panel(){
     var list=waiting(),next=needsBatch(),html="";
@@ -197,7 +197,7 @@
     /* someone already approved with this email or phone: leave it for linking, don't make a second record */
     if(!mine&&all.some(function(s){return LOGIN_OK.indexOf(s.status)>-1&&(same(s)||(ph.length>=8&&digits(s.phone)===ph))}))return;
     var at=new Date().toISOString(),sid=mine?mine.id:"req-"+uid;
-    var sent={name:clip(r.name,80),phone:clip(r.phone,30),program:clip(r.program,80),qualification:clip(r.qualification,80),city:clip(r.city,60)};
+    var sent={name:clip(r.name,80),phone:clip(r.phone,30),program:clip(r.program,80),college:clip(r.college,120),qualification:clip(r.qualification,80),city:clip(r.city,60)};
     var ref=db.doc("students/"+sid),cur=await ref.get(),d=cur.exists?cur.data():null;
     if(!d)d=Object.assign({country:"India",email:email,status:"enquiry",source:"website",enquiryDate:today(),createdAt:at,notes:"Submitted in the student portal."},sent);
     else Object.keys(sent).forEach(function(k){if(sent[k]&&(!d[k]||sid==="req-"+uid&&d.status==="enquiry"))d[k]=sent[k]});
