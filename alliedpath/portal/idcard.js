@@ -77,7 +77,7 @@
         '<div class="idc-row"><i>Program</i>'+e(d.program||"-")+'</div>'+
         '<div class="idc-grid"><div class="idc-row"><i>Batch ID</i>'+e(d.batchCode||"-")+'</div><div class="idc-row"><i>Valid till</i>'+e(d.valid?fmt(d.valid):"-")+'</div></div></div></div>'+
         '<div class="idc-foot"><span>'+e(SITE)+'</span>'+(d.blood?'<span class="idc-blood">'+e(d.blood.replace("-","−"))+'</span>':'')+'</div></div>'+
-      '<div class="idc-b"><div class="idc-top">'+logo+'<b>Allied<em>Path</em></b><span>Teach · Mentor<br>· Guide</span></div>'+
+      '<div class="idc-b"><div class="idc-top">'+logo+'<b>Allied<em>Path</em></b><span>Learn | Skill<br>| Grow</span></div>'+
         '<div class="idc-bbody"><div class="idc-qr" data-idcqr></div><div class="idc-bt">'+
         (d.batch?'<p><b>Batch:</b> '+e(d.batch)+'</p>':'')+
         (d.dob?'<p><b>Date of birth:</b> '+e(fmt(d.dob))+'</p>':'')+
@@ -105,7 +105,7 @@
       if(logo)g.drawImage(logo,30,oy+22,60,60);
       g.fillStyle="#fff";g.font="700 40px "+F;g.textBaseline="middle";g.fillText("Allied",106,oy+54);var aw=g.measureText("Allied").width;g.fillStyle="#2ed3bf";g.fillText("Path",106+aw,oy+54);
       g.fillStyle="#9fe9df";g.font="700 20px "+B;g.textAlign="right";
-      if(back){g.fillText("TEACH · MENTOR · GUIDE",W-32,oy+54)}else{g.fillText("STUDENT",W-32,oy+40);g.fillText("IDENTITY CARD",W-32,oy+68)}
+      if(back){g.fillText("LEARN | SKILL | GROW",W-32,oy+54)}else{g.fillText("STUDENT",W-32,oy+40);g.fillText("IDENTITY CARD",W-32,oy+68)}
       g.textAlign="left";g.textBaseline="alphabetic";
       if(!back){
         var px=34,py=oy+132,pw=280,ph=350;
